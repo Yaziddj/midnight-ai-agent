@@ -7,10 +7,15 @@
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body { font-family: Arial, sans-serif; background: #0a0a0f; color: #fff; height: 100vh; display: flex; flex-direction: column; }
-header { background: #1a1a2e; padding: 16px 24px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #333; }
-header h1 { font-size: 20px; color: #a78bfa; }
-header span { font-size: 12px; color: #22c55e; background: #052e16; padding: 4px 10px; border-radius: 20px; }
-#messages { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+header { background: #1a1a2e; padding: 12px 24px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #333; flex-wrap: wrap; }
+header h1 { font-size: 18px; color: #a78bfa; flex: 1; }
+.badge { font-size: 11px; padding: 3px 10px; border-radius: 20px; }
+.badge.green { color: #22c55e; background: #052e16; }
+.badge.purple { color: #a78bfa; background: #1e1b4b; }
+.stats { display: flex; gap: 8px; flex-wrap: wrap; }
+.stat { background: #0f0f1a; border: 1px solid #333; border-radius: 8px; padding: 6px 12px; font-size: 12px; color: #888; }
+.stat span { color: #a78bfa; font-weight: bold; }
+#messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
 .msg { max-width: 75%; padding: 12px 16px; border-radius: 12px; line-height: 1.6; font-size: 14px; }
 .user { background: #4f46e5; align-self: flex-end; border-radius: 12px 12px 2px 12px; }
 .bot { background: #1e1e2e; border: 1px solid #333; align-self: flex-start; border-radius: 12px 12px 12px 2px; }
@@ -20,13 +25,17 @@ header span { font-size: 12px; color: #22c55e; background: #052e16; padding: 4px
 #input:focus { border-color: #4f46e5; }
 #send { background: #4f46e5; color: #fff; border: none; border-radius: 8px; padding: 12px 20px; cursor: pointer; font-size: 14px; }
 #send:hover { background: #4338ca; }
-.typing { color: #666; font-style: italic; font-size: 13px; }
 </style>
 </head>
 <body>
 <header>
   <h1>🌙 Midnight AI Agent</h1>
-  <span>● Connecté à Midnight Preprod</span>
+  <div class="stats">
+    <div class="stat">NIGHT : <span id="price">...</span></div>
+    <div class="stat">24h : <span id="change">...</span></div>
+    <div class="stat">Wallet : <span id="wallet-status">sync...</span></div>
+  </div>
+  <span class="badge green">● Preprod</span>
 </header>
 <div id="messages">
   <div class="msg bot">
@@ -43,6 +52,35 @@ const sessionId = 'session_' + Date.now();
 const messages = document.getElementById('messages');
 const input = document.getElementById('input');
 const send = document.getElementById('send');
+
+async function loadStats() {
+  try {
+    const r = await fetch('/price');
+    const data = await r.json();
+    if (data.success && data.price) {
+      document.getElementById('price').textContent = '$' + data.price.usd.toFixed(4);
+      const change = data.price.usd_24h_change;
+      const el = document.getElementById('change');
+      el.textContent = (change > 0 ? '+' : '') + change.toFixed(2) + '%';
+      el.style.color = change > 0 ? '#22c55e' : '#ef4444';
+    }
+  } catch(e) {}
+
+  try {
+    const r = await fetch('/wallet');
+    const data = await r.json();
+    const el = document.getElementById('wallet-status');
+    if (data.status === 'syncing') {
+      el.textContent = 'sync...';
+    } else {
+      el.textContent = '0 tNIGHT';
+      el.style.color = '#22c55e';
+    }
+  } catch(e) {}
+}
+
+loadStats();
+setInterval(loadStats, 30000);
 
 function addMessage(text, type) {
   const div = document.createElement('div');
@@ -64,12 +102,12 @@ async function sendMessage() {
   addMessage(text, 'user');
   const typing = addMessage('...', 'bot typing');
   try {
-    const res = await fetch('/chat', {
+    const r = await fetch('/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: text, sessionId })
     });
-    const data = await res.json();
+    const data = await r.json();
     typing.remove();
     addMessage(data.response || data.error, 'bot');
   } catch (e) {

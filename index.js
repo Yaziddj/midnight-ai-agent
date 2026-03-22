@@ -104,6 +104,16 @@ app.get('/health', (req, res) => {
   res.json({ status: 'ok', model: 'llama-3.3-70b-versatile', wallet: walletState ? 'connected' : 'syncing' });
 });
 
+app.get('/price', async (req, res) => {
+  try {
+    const r = await fetch('https://api.coingecko.com/api/v3/simple/price?ids=midnight-3&vs_currencies=usd&include_24hr_change=true');
+    const data = await r.json();
+    res.json({ success: true, price: data['midnight-3'] });
+  } catch(e) {
+    res.json({ success: false, error: e.message });
+  }
+});
+
 app.listen(3002, () => {
   console.log('Agent IA actif sur http://localhost:3002');
   initWallet();
